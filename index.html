@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agri-NXT | The Phygital Dashboard</title>
+    <style>
+        :root {
+            --bg-dark: #121212; --sidebar-bg: #1e1e1e; --card-bg: #252525;
+            --primary-green: #2ecc71; --accent-green: #27ae60;
+            --text-main: #ecf0f1; --text-muted: #95a5a6;
+            --alert: #e74c3c; --warning: #f39c12;
+        }
+
+        body { margin: 0; font-family: 'Segoe UI', sans-serif; background-color: var(--bg-dark); color: var(--text-main); display: flex; height: 100vh; overflow: hidden; }
+
+        /* Sidebar Navigation */
+        .sidebar { width: 280px; background-color: var(--sidebar-bg); display: flex; flex-direction: column; padding: 20px; border-right: 1px solid #333; overflow-y: auto;}
+        .logo { font-size: 28px; font-weight: bold; color: var(--primary-green); margin-bottom: 30px; display: flex; align-items: center; gap: 15px; }
+        .logo span { font-size: 40px; }
+        .nav-item { padding: 15px; margin-bottom: 10px; border-radius: 15px; cursor: pointer; color: var(--text-muted); transition: all 0.3s; display: flex; align-items: center; gap: 15px; font-size: 18px; font-weight: 500; }
+        .nav-item span.icon { font-size: 30px; }
+        .nav-item:hover, .nav-item.active { background-color: rgba(46, 204, 113, 0.15); color: var(--primary-green); transform: scale(1.03); }
+
+        /* Main Content */
+        .main-content { flex: 1; padding: 30px; overflow-y: auto; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; flex-wrap: wrap; gap: 15px;}
+        .header h1 { font-size: 32px; margin: 0; }
+        
+        /* Dropdowns */
+        .controls-container { display: flex; gap: 15px; align-items: center; flex-wrap: wrap;}
+        .custom-select { background-color: #333; color: var(--primary-green); border: 2px solid #444; padding: 10px 15px; border-radius: 12px; font-size: 16px; cursor: pointer; outline: none; transition: 0.3s; font-weight: bold; }
+        .custom-select:hover { border-color: var(--primary-green); }
+        .lang-select { background-color: var(--card-bg); color: var(--text-main); border: 2px solid #444; padding: 10px 15px; border-radius: 12px; font-size: 16px; cursor: pointer; outline: none; transition: 0.3s; font-weight: bold; }
+
+        /* Grids & Cards */
+        .dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 25px; margin-bottom: 30px; }
+        .card { background-color: var(--card-bg); border-radius: 20px; padding: 25px; box-shadow: 0 8px 16px rgba(0,0,0,0.4); margin-bottom: 25px; transition: 0.3s; }
+        .metric-value { font-size: 36px; font-weight: bold; color: var(--text-main); transition: 0.3s;}
+        .metric-sub { font-size: 16px; color: var(--primary-green); margin-top: 8px; font-weight: bold; transition: 0.3s;}
+
+        /* Tables */
+        .table-container { width: 100%; border-collapse: collapse; }
+        .table-container th { text-align: left; padding: 15px; border-bottom: 2px solid #444; font-size: 18px;}
+        .table-container td { padding: 15px; border-bottom: 1px solid #333; font-size: 16px; }
+        .status-badge { padding: 6px 12px; border-radius: 20px; font-size: 14px; font-weight: bold; }
+        .status-up { background: rgba(46, 204, 113, 0.2); color: var(--primary-green); }
+        .status-down { background: rgba(231, 76, 60, 0.2); color: var(--alert); }
+
+        /* AI Crop Selector Grid */
+        .crop-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 15px; margin-top: 15px; }
+        .crop-btn { background: #333; border: 2px solid #444; border-radius: 15px; padding: 15px; text-align: center; cursor: pointer; transition: 0.3s; color: white; }
+        .crop-btn:hover { border-color: var(--primary-green); background: rgba(46, 204, 113, 0.2); transform: translateY(-5px); }
+        .crop-btn span { font-size: 40px; display: block; margin-bottom: 5px; }
+
+        /* Pricing Tiers */
+        .tier-box { padding: 15px; border-radius: 12px; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; }
+        .tier-low { border-left: 5px solid var(--primary-green); background: rgba(46,204,113,0.1); }
+        .tier-mid { border-left: 5px solid var(--warning); background: rgba(243,156,18,0.1); }
+        .tier-high { border-left: 5px solid var(--alert); background: rgba(231,76,60,0.1); }
+        .tier-price { font-size: 24px; font-weight: bold; }
+
+        /* View Switching Logic */
+        .view-section { display: none; animation: fadeIn 0.4s; }
+        .view-section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar">
+        <div class="logo"><span>🌿✨</span> Agri-NXT</div>
+        <div class="nav-item active" onclick="switchView('dashboard', this)"><span class="icon">🏠</span> <span data-i18n="nav_dash">Dashboard</span></div>
+        <div class="nav-item" onclick="switchView('network', this)"><span class="icon">🧑‍🌾</span> <span data-i18n="nav_net">Farmer Network</span></div>
+        <div class="nav-item" onclick="switchView('doctor', this)"><span class="icon">🤖</span> <span data-i18n="nav_ai">AI Doctor</span></div>
+        <div class="nav-item" onclick="switchView('market', this)"><span class="icon">📈</span> <span data-i18n="nav_market">Market Pulse</span></div>
+        <div class="nav-item" onclick="switchView('logistics', this)"><span class="icon">🚚</span> <span data-i18n="nav_supply">Supply Chain</span></div>
+    </div>
+
+    <div class="main-content">
+        <div class="header">
+            <div>
+                <h1 id="page-title" data-i18n="title_dash">FPO Overview 📊✨</h1>
+                <p id="welcome-text" style="color:var(--text-muted); font-size: 18px;" data-i18n="welcome_text">Welcome back, Admin 👋😎</p>
+            </div>
+            
+            <div class="controls-container">
+                <select class="custom-select" id="farmerSwitcher" onchange="loadFarmerData()">
+                    <option value="all">🌍 All Farmers (FPO View)</option>
+                    <option value="f1">🧑‍🌾 1. Ramesh Kumar (Wheat)</option>
+                    <option value="f2">🧑‍🌾 2. Suresh Patil (Onion)</option>
+                    <option value="f3">🧑‍🌾 3. Geeta Devi (Tomato)</option>
+                    <option value="f4">🧑‍🌾 4. Harish Singh (Cotton)</option>
+                    <option value="f5">🧑‍🌾 5. Meena Sharma (Soybean)</option>
+                    <option value="f6">🧑‍🌾 6. Ramlal Jat (Maize)</option>
+                    <option value="f7">🧑‍🌾 7. Kamala Rao (Sugarcane)</option>
+                    <option value="f8">🧑‍🌾 8. Bhairon Singh (Potato)</option>
+                    <option value="f9">🧑‍🌾 9. Anita Yadav (Grapes)</option>
+                    <option value="f10">🧑‍🌾 10. Vikram Das (Rice)</option>
+                </select>
+                </select>
+
+                <select class="lang-select" id="langSwitcher" onchange="changeLanguage()">
+                    <option value="en">🇺🇸 English</option>
+                    <option value="hi">🇮🇳 हिन्दी (Hindi)</option>
+                    <option value="rj">🐪 राजस्थानी (Raj)</option>
+                </select>
+                <div style="font-size: 35px; background: var(--primary-green); border-radius: 50%; padding: 5px;">👑</div>
+            </div>
+        </div>
+
+        <div id="dashboard" class="view-section active">
+            <div class="dashboard-grid">
+                <div class="card">
+                    <h3 id="card1-title" data-i18n="card_onboarded">TOTAL FARMERS 🤝</h3>
+                    <div class="metric-value" id="card1-val">1,250 🧑‍🌾</div>
+                    <div class="metric-sub" id="card1-sub" data-i18n="card_growth">▲ 12% this month 🚀</div>
+                </div>
+                <div class="card">
+                    <h3 id="card2-title" data-i18n="card_loans">ACTIVE LOANS 💸</h3>
+                    <div class="metric-value" id="card2-val">₹ 4.5 Cr</div>
+                    <div class="metric-sub" id="card2-sub"><span data-i18n="card_kisan">Avg Kisan Score:</span> 720 ⭐⭐⭐</div>
+                </div>
+                <div class="card">
+                    <h3 id="card3-title" data-i18n="card_water">WATER STRESS 🏜️</h3>
+                    <div class="metric-value" id="card3-val" data-i18n="card_water_val">Moderate 😅</div>
+                    <div class="metric-sub" id="card3-sub">LST: 34°C 🛰️</div>
+                </div>
+            </div>
+            
+            <div class="card" style="background: linear-gradient(135deg, #252525 0%, #1a1a1a 100%);">
+                <h3 data-i18n="alert_title">Advisory Alerts 🔔🚨</h3>
+                <div id="alert-1" style="padding: 15px; border-radius: 10px; border-left: 4px solid var(--alert); background: rgba(231,76,60,0.15); margin-bottom:15px; font-size: 18px;">
+                    <strong data-i18n="alert_pest">Pest Alert 🐛💀:</strong> High risk of Fall Armyworm. Act fast! 🏃‍♂️💨
+                </div>
+                <div id="alert-2" style="padding: 15px; border-radius: 10px; border-left: 4px solid var(--primary-green); background: rgba(46,204,113,0.15); font-size: 18px;">
+                    <strong data-i18n="alert_water">Irrigation 🌧️💙:</strong> Rain incoming! Reduce water by 10%. ☔🙌
+                </div>
+            </div>
+        </div>
+
+        <div id="network" class="view-section">
+            <div class="card">
+                <h2 data-i18n="nav_net">Onboarded Farmers Directory 📋🧑‍🌾</h2>
+                <table class="table-container">
+                    <thead><tr><th>Name 👤</th><th>Primary Crop 🌱</th><th>Village 🏡</th><th>Kisan Score ⭐</th></tr></thead>
+                    <tbody>
+                        <tr><td>1. Ramesh Kumar</td><td>Wheat 🌾</td><td>Prem Nagar</td><td><span class="status-badge status-up">780 High</span></td></tr>
+                        <tr><td>2. Suresh Patil</td><td>Onion 🧅</td><td>Sector 4</td><td><span class="status-badge status-up">810 Prime</span></td></tr>
+                        <tr><td>3. Geeta Devi</td><td>Tomato 🍅</td><td>Village South</td><td><span class="status-badge status-down">540 Fair</span></td></tr>
+                        <tr><td>4. Harish Singh</td><td>Cotton ☁️</td><td>East Valley</td><td><span class="status-badge status-up">720 Good</span></td></tr>
+                        <tr><td>5. Meena Sharma</td><td>Soybean 🫘</td><td>Prem Nagar</td><td><span class="status-badge status-up">750 Good</span></td></tr>
+                        <tr><td>6. Ramlal Jat</td><td>Maize 🌽</td><td>Sector 9</td><td><span class="status-badge status-down">610 Fair</span></td></tr>
+                        <tr><td>7. Kamala Rao</td><td>Sugarcane 🎋</td><td>River Basin</td><td><span class="status-badge status-up">840 Prime</span></td></tr>
+                        <tr><td>8. Bhairon Singh</td><td>Potato 🥔</td><td>North Hill</td><td><span class="status-badge status-up">700 Good</span></td></tr>
+                        <tr><td>9. Anita Yadav</td><td>Grapes 🍇</td><td>Vineyard Zone</td><td><span class="status-badge status-up">890 Prime</span></td></tr>
+                        <tr><td>10. Vikram Das</td><td>Rice 🍚</td><td>Wetlands</td><td><span class="status-badge status-up">760 High</span></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="doctor" class="view-section">
+            <div class="card">
+                <h3 style="margin-top:0; font-size:22px;" data-i18n="ai_upload">1. Select Crop to Scan 📸👇</h3>
+                <div class="crop-grid">
+                    <div class="crop-btn" onclick="scanCrop('Wheat', '🌾', 'Wheat Rust 🦠', 100, 350, 800)"><span>🌾</span> Wheat</div>
+                    <div class="crop-btn" onclick="scanCrop('Onion', '🧅', 'Purple Blotch 🍂', 120, 400, 900)"><span>🧅</span> Onion</div>
+                    <div class="crop-btn" onclick="scanCrop('Tomato', '🍅', 'Early Blight 💀', 150, 450, 1200)"><span>🍅</span> Tomato</div>
+                    <div class="crop-btn" onclick="scanCrop('Cotton', '☁️', 'Pink Bollworm 🐛', 200, 500, 1500)"><span>☁️</span> Cotton</div>
+                    <div class="crop-btn" onclick="scanCrop('Soybean', '🫘', 'Soybean Rust 🍂', 130, 380, 1000)"><span>🫘</span> Soybean</div>
+                    <div class="crop-btn" onclick="scanCrop('Maize', '🌽', 'Fall Armyworm 🐛', 180, 500, 1300)"><span>🌽</span> Maize</div>
+                    <div class="crop-btn" onclick="scanCrop('Sugarcane', '🎋', 'Red Rot 🔴', 250, 600, 1600)"><span>🎋</span> Sugarcane</div>
+                    <div class="crop-btn" onclick="scanCrop('Potato', '🥔', 'Late Blight 💀', 160, 400, 1100)"><span>🥔</span> Potato</div>
+                    <div class="crop-btn" onclick="scanCrop('Grapes', '🍇', 'Downy Mildew 🦠', 300, 800, 2000)"><span>🍇</span> Grapes</div>
+                    <div class="crop-btn" onclick="scanCrop('Rice', '🍚', 'Blast Disease 💥', 140, 380, 1050)"><span>🍚</span> Rice</div>
+                </div>
+            </div>
+
+            <div class="card" id="diagnosis-result" style="display: none; border: 3px solid var(--primary-green);">
+                <h2 style="margin-top:0; font-size: 28px;">Diagnosis Complete ✅🧠</h2>
+                <p style="font-size: 22px;"><strong>Crop:</strong> <span id="res-crop"></span></p>
+                <p style="font-size: 22px;"><strong>Detected:</strong> <span id="res-disease" style="color:var(--alert); font-weight:bold;"></span> (98% Confidence)</p>
+                <hr style="border-color: #444; margin: 20px 0;">
+                <h3 style="margin-bottom: 15px; font-size: 22px;">Suggested Cures by Budget 💸🛒</h3>
+                <div class="tier-box tier-low">
+                    <div><strong style="font-size: 20px;">🟢 Desi / Organic (Low Cost) 🌿</strong><p style="margin: 5px 0; color: var(--text-muted); font-size:16px;">Neem/Garlic Extract. Slower, but soil-friendly.</p></div>
+                    <div class="tier-price">₹<span id="price-low"></span> <span style="font-size:14px; font-weight:normal;">/acre</span></div>
+                </div>
+                <div class="tier-box tier-mid">
+                    <div><strong style="font-size: 20px;">🟡 Standard Chemical 🧪</strong><p style="margin: 5px 0; color: var(--text-muted); font-size:16px;">Industry standard fungicide/pesticide spray.</p></div>
+                    <div class="tier-price">₹<span id="price-mid"></span> <span style="font-size:14px; font-weight:normal;">/acre</span></div>
+                </div>
+                <div class="tier-box tier-high">
+                    <div><strong style="font-size: 20px;">🔴 Premium Rapid Cure 🚀</strong><p style="margin: 5px 0; color: var(--text-muted); font-size:16px;">Advanced Systemic formula via Drone Spray.</p></div>
+                    <div class="tier-price">₹<span id="price-high"></span> <span style="font-size:14px; font-weight:normal;">/acre</span></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="market" class="view-section">
+            <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 25px;">
+                <div class="card">
+                    <h2 style="color:var(--primary-green); margin-top:0;">Predictive Price Engine 🧠🚀</h2>
+                    <p style="color:var(--text-muted);">AI Forecast for Local Mandi (Next 7 Days) 🔮📅</p>
+                    <div style="height: 250px; display:flex; align-items:flex-end; justify-content:space-between; padding: 20px 0; border-bottom: 1px solid #444;">
+                        <div style="width:12%; background:#2ecc71; height:40%; border-radius:8px 8px 0 0;"></div>
+                        <div style="width:12%; background:#2ecc71; height:45%; border-radius:8px 8px 0 0;"></div>
+                        <div style="width:12%; background:#2ecc71; height:50%; border-radius:8px 8px 0 0;"></div>
+                        <div style="width:12%; background:#f1c40f; height:65%; border-radius:8px 8px 0 0; position:relative;"><span style="position:absolute; top:-30px; left:-5px; color:#f1c40f; font-weight:bold; font-size:20px;">Peak! 💸</span></div>
+                        <div style="width:12%; background:#2ecc71; height:60%; border-radius:8px 8px 0 0;"></div>
+                        <div style="width:12%; background:#e74c3c; height:40%; border-radius:8px 8px 0 0;"></div>
+                        <div style="width:12%; background:#e74c3c; height:35%; border-radius:8px 8px 0 0;"></div>
+                    </div>
+                </div>
+                
+                <div class="card">
+                    <h3>Live Commodity Target 📊👀</h3>
+                    <div style="padding: 20px; border: 2px solid var(--primary-green); border-radius: 15px; text-align: center;">
+                        <div id="mkt-crop" style="font-size: 24px; font-weight: bold;">General Market Index 🌍</div>
+                        <div id="mkt-price" style="color:var(--primary-green); font-size:32px; margin-top:10px; font-weight:bold;">Tracking 3,000+ Mandis</div>
+                        <div id="mkt-trend" style="font-size: 18px; margin-top: 10px; color: var(--text-muted);">Select a farmer to view their specific crop data.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="logistics" class="view-section">
+            <h2 style="margin-top:0;">NXT-Kendra Supply Chain 🚚📦</h2>
+            <div class="dashboard-grid">
+                <div class="card">
+                    <h3 id="log-title">Active Transports 🚛💨</h3>
+                    <div class="metric-value" id="log-val">14 Trucks 🛣️</div>
+                    <div class="metric-sub" id="log-sub" style="color:var(--warning);">3 Delayed (Weather) 🌧️😬</div>
+                </div>
+                <div class="card">
+                    <h3>Cold Storage Capacity ❄️🧊</h3>
+                    <div class="metric-value">78% Full 🏗️</div>
+                    <div class="metric-sub">Nashik Hub 1 📍</div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- View Switching Logic ---
+        let currentViewId = 'dashboard';
+        function switchView(viewId, navElement) {
+            currentViewId = viewId;
+            document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
+            document.getElementById(viewId).classList.add('active');
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            navElement.classList.add('active');
+            updateHeaderTitle();
+        }
+
+        // --- DYNAMIC FARMER DATABASE (Includes Market & Supply Chain Data!) ---
+        // --- DYNAMIC FARMER DATABASE (Complete 10 Profiles) ---
+        const farmerDB = {
+            "all": {
+                welcome: "Welcome back, Admin 👋😎",
+                c1Title: "TOTAL FARMERS 🤝", c1Val: "1,250 🧑‍🌾", c1Sub: "▲ 12% this month 🚀",
+                c2Title: "ACTIVE LOANS 💸", c2Val: "₹ 4.5 Cr", c2Sub: "Avg Kisan Score: 720 ⭐⭐⭐",
+                c3Title: "WATER STRESS 🏜️", c3Val: "Moderate 😅", c3Sub: "LST: 34°C 🛰️",
+                alert1: "<strong style='color:var(--alert)'>Pest Alert 🐛💀:</strong> High risk of Fall Armyworm. Act fast! 🏃‍♂️💨",
+                alert2: "<strong style='color:var(--primary-green)'>Irrigation 🌧️💙:</strong> Rain incoming! Reduce water by 10%. ☔🙌",
+                mktCrop: "General Market Index 🌍", mktPrice: "Tracking 3,000+ Mandis", mktTrend: "Select a farmer to view their specific crop data.",
+                logTitle: "Active Transports (FPO) 🚛💨", logVal: "14 Trucks 🛣️", logSub: "<span style='color:var(--warning)'>3 Delayed (Weather) 🌧️😬</span>"
+            },
+            "f1": {
+                welcome: "Viewing Profile: Ramesh Kumar 🧑‍🌾",
+                c1Title: "PRIMARY CROP 🌱", c1Val: "Wheat 🌾", c1Sub: "Location: Prem Nagar 📍",
+                c2Title: "ACTIVE LOAN 💳", c2Val: "₹ 45,000", c2Sub: "Kisan Score: 780 (High) ⭐",
+                c3Title: "FARM WATER STRESS 💧", c3Val: "Low 😌", c3Sub: "Soil Moisture: 65% 🛰️",
+                alert1: "<strong>Status:</strong> Crop is healthy. No pests detected. ✅",
+                alert2: "<strong>Advisory:</strong> Next fertilization scheduled in 4 days. 📅",
+                mktCrop: "Wheat (Sharbati) 🌾", mktPrice: "₹ 2,800/qtl 📈🚀", mktTrend: "<span style='color:var(--primary-green)'>Up 8% since last week. Excellent time to sell.</span>",
+                logTitle: "Ramesh's Dispatch 🚛💨", logVal: "1 Truck in Transit 🛣️", logSub: "<span style='color:var(--primary-green)'>On time for Jaipur Mandi ✅</span>"
+            },
+            "f2": {
+                welcome: "Viewing Profile: Suresh Patil 🧑‍🌾",
+                c1Title: "PRIMARY CROP 🌱", c1Val: "Onion 🧅", c1Sub: "Location: Sector 4 📍",
+                c2Title: "ACTIVE LOAN 💳", c2Val: "₹ 1.2 Lakh", c2Sub: "Kisan Score: 810 (Prime) 🌟",
+                c3Title: "FARM WATER STRESS 💧", c3Val: "Moderate 😅", c3Sub: "Soil Moisture: 45% 🛰️",
+                alert1: "<strong style='color:var(--alert)'>Warning ⚠️:</strong> Purple Blotch risk high due to humidity.",
+                alert2: "<strong>Market:</strong> Onion prices up 15%. Good time to sell! 📈💸",
+                mktCrop: "Onion (Nashik Red) 🧅", mktPrice: "₹ 1,800/qtl 📈🤑", mktTrend: "<span style='color:var(--primary-green)'>Market Peak! AI suggests selling immediately.</span>",
+                logTitle: "Suresh's Dispatch 🚛💨", logVal: "2 Trucks Loading 📦", logSub: "<span style='color:var(--text-muted)'>At NXT-Kendra Hub 2 📍</span>"
+            },
+            "f3": {
+                welcome: "Viewing Profile: Geeta Devi 🧑‍🌾",
+                c1Title: "PRIMARY CROP 🌱", c1Val: "Tomato 🍅", c1Sub: "Location: Village South 📍",
+                c2Title: "ACTIVE LOAN 💳", c2Val: "₹ 20,000", c2Sub: "Kisan Score: 540 (Fair) ⭐",
+                c3Title: "FARM WATER STRESS 💧", c3Val: "High 🏜️", c3Sub: "Soil Moisture: 22% 🛰️",
+                alert1: "<strong style='color:var(--alert)'>Urgent 🚨:</strong> Immediate irrigation required.",
+                alert2: "<strong>Market:</strong> Tomato prices dropping. Hold in cold storage. ❄️",
+                mktCrop: "Tomato (Hybrid) 🍅", mktPrice: "₹ 800/qtl 📉😭", mktTrend: "<span style='color:var(--alert)'>Down 20%. Advise holding in Cold Storage. ❄️</span>",
+                logTitle: "Geeta's Dispatch 🚛💨", logVal: "0 Trucks Active 🛑", logSub: "<span style='color:var(--alert)'>Produce safely moved to Cold Storage ❄️</span>"
+            },
+            "f4": {
+                welcome: "Viewing Profile: Harish Singh 🧑‍🌾",
+                c1Title: "PRIMARY CROP 🌱", c1Val: "Cotton ☁️", c1Sub: "Location: East Valley 📍",
+                c2Title: "ACTIVE LOAN 💳", c2Val: "₹ 80,000", c2Sub: "Kisan Score: 720 (Good) ⭐",
+                c3Title: "FARM WATER STRESS 💧", c3Val: "Low 😌", c3Sub: "Soil Moisture: 60% 🛰️",
+                alert1: "<strong>Status:</strong> Healthy. ✅",
+                alert2: "<strong>Advisory:</strong> Watch for Pink Bollworm next month. 🐛",
+                mktCrop: "Cotton (BT) ☁️", mktPrice: "₹ 6,500/qtl ➖🤷", mktTrend: "<span style='color:var(--warning)'>Prices are stable. Hold for 2 more weeks.</span>",
+                logTitle: "Harish's Dispatch 🚛💨", logVal: "Scheduled for Friday 📅", logSub: "<span style='color:var(--text-muted)'>Awaiting Quality Check 🧐</span>"
+            },
+            "f5": {
+                welcome: "Viewing Profile: Meena Sharma 🧑‍🌾",
+                c1Title: "PRIMARY CROP 🌱", c1Val: "Soybean 🫘", c1Sub: "Location: Prem Nagar 📍",
+                c2Title: "ACTIVE LOAN 💳", c2Val: "₹ 35,000", c2Sub: "Kisan Score: 750 (Good) ⭐",
+                c3Title: "FARM WATER STRESS 💧", c3Val: "Moderate 😅", c3Sub: "Soil Moisture: 50% 🛰️",
+                alert1: "<strong>Status:</strong> Healthy. ✅",
+                alert2: "<strong>Market:</strong> Demand increasing for export. 🚢",
+                mktCrop: "Soybean 🫘", mktPrice: "₹ 4,200/qtl 📈✨", mktTrend: "<span style='color:var(--primary-green)'>Steady incline due to export demand.</span>",
+                logTitle: "Meena's Dispatch 🚛💨", logVal: "1 Truck Arrived 🏁", logSub: "<span style='color:var(--primary-green)'>Delivery confirmed at Processing Plant. ✅</span>"
+            },
+            "f6": {
+                welcome: "Viewing Profile: Ramlal Jat 🧑‍🌾",
+                c1Title: "PRIMARY CROP 🌱", c1Val: "Maize 🌽", c1Sub: "Location: Sector 9 📍",
+                c2Title: "ACTIVE LOAN 💳", c2Val: "₹ 60,000", c2Sub: "Kisan Score: 610 (Fair) ⭐",
+                c3Title: "FARM WATER STRESS 💧", c3Val: "High 🏜️", c3Sub: "Soil Moisture: 30% 🛰️",
+                alert1: "<strong style='color:var(--alert)'>Pest Alert 🐛💀:</strong> Fall Armyworm detected.",
+                alert2: "<strong>Action:</strong> Apply Neem spray immediately. 🌿",
+                mktCrop: "Maize 🌽", mktPrice: "₹ 2,100/qtl 📉", mktTrend: "<span style='color:var(--alert)'>Down 5%. Local poultry feed demand dropping.</span>",
+                logTitle: "Ramlal's Dispatch 🚛💨", logVal: "0 Trucks Active 🛑", logSub: "<span style='color:var(--warning)'>Awaiting Harvest Completion ⏳</span>"
+            },
+            "f7": {
+                welcome: "Viewing Profile: Kamala Rao 🧑‍🌾",
+                c1Title: "PRIMARY CROP 🌱", c1Val: "Sugarcane 🎋", c1Sub: "Location: River Basin 📍",
+                c2Title: "ACTIVE LOAN 💳", c2Val: "₹ 2.5 Lakh", c2Sub: "Kisan Score: 840 (Prime) 🌟",
+                c3Title: "FARM WATER STRESS 💧", c3Val: "Low 😌", c3Sub: "Soil Moisture: 75% 🛰️",
+                alert1: "<strong>Status:</strong> Optimal growth. ✅",
+                alert2: "<strong>Advisory:</strong> Harvest window opens in 20 days. 🚜",
+                mktCrop: "Sugarcane 🎋", mktPrice: "₹ 3,400/ton 📈🚀", mktTrend: "<span style='color:var(--primary-green)'>Mill prices up due to ethanol demand!</span>",
+                logTitle: "Kamala's Dispatch 🚛💨", logVal: "3 Trucks Scheduled 🚛", logSub: "<span style='color:var(--text-muted)'>Mill Delivery expected in 2 weeks 🏭</span>"
+            },
+            "f8": {
+                welcome: "Viewing Profile: Bhairon Singh 🧑‍🌾",
+                c1Title: "PRIMARY CROP 🌱", c1Val: "Potato 🥔", c1Sub: "Location: North Hill 📍",
+                c2Title: "ACTIVE LOAN 💳", c2Val: "₹ 40,000", c2Sub: "Kisan Score: 700 (Good) ⭐",
+                c3Title: "FARM WATER STRESS 💧", c3Val: "Moderate 😅", c3Sub: "Soil Moisture: 45% 🛰️",
+                alert1: "<strong style='color:var(--warning)'>Warning ⚠️:</strong> Late Blight risk.",
+                alert2: "<strong>Action:</strong> Preventative copper spray advised. 🧪",
+                mktCrop: "Potato 🥔", mktPrice: "₹ 1,200/qtl ➖🤷", mktTrend: "<span style='color:var(--warning)'>Prices stable. Monitor closely.</span>",
+                logTitle: "Bhairon's Dispatch 🚛💨", logVal: "1 Truck Loading 📦", logSub: "<span style='color:var(--primary-green)'>Headed to NXT-Kendra Cold Storage ❄️</span>"
+            },
+            "f9": {
+                welcome: "Viewing Profile: Anita Yadav 🧑‍🌾",
+                c1Title: "PRIMARY CROP 🌱", c1Val: "Grapes 🍇", c1Sub: "Location: Vineyard Zone 📍",
+                c2Title: "ACTIVE LOAN 💳", c2Val: "₹ 3.0 Lakh", c2Sub: "Kisan Score: 890 (Prime) 🌟",
+                c3Title: "FARM WATER STRESS 💧", c3Val: "Low 😌", c3Sub: "Soil Moisture: 68% 🛰️",
+                alert1: "<strong>Status:</strong> Export quality verified. ✈️",
+                alert2: "<strong>Advisory:</strong> Maintain current drip irrigation. 💧",
+                mktCrop: "Grapes (Export) 🍇", mktPrice: "₹ 8,500/qtl 📈✨", mktTrend: "<span style='color:var(--primary-green)'>European export demand high! Maximum profit.</span>",
+                logTitle: "Anita's Dispatch 🚛💨", logVal: "1 Reefer Truck 🚛❄️", logSub: "<span style='color:var(--primary-green)'>En route to Mumbai Port 🚢</span>"
+            },
+            "f10": {
+                welcome: "Viewing Profile: Vikram Das 🧑‍🌾",
+                c1Title: "PRIMARY CROP 🌱", c1Val: "Rice 🍚", c1Sub: "Location: Wetlands 📍",
+                c2Title: "ACTIVE LOAN 💳", c2Val: "₹ 90,000", c2Sub: "Kisan Score: 760 (High) ⭐",
+                c3Title: "FARM WATER STRESS 💧", c3Val: "Optimal 🌊", c3Sub: "Soil Moisture: 90% 🛰️",
+                alert1: "<strong>Status:</strong> Healthy. ✅",
+                alert2: "<strong>Advisory:</strong> Monitor for Blast Disease post-rain. ⛈️",
+                mktCrop: "Rice (Basmati) 🍚", mktPrice: "₹ 3,800/qtl 📈", mktTrend: "<span style='color:var(--primary-green)'>Strong export demand driving prices up.</span>",
+                logTitle: "Vikram's Dispatch 🚛💨", logVal: "2 Trucks Dispatched 🚛", logSub: "<span style= 'color:var(--text-muted)'>Arriving at Central Silo 🏭</span>"
+            }
+        };
+        function loadFarmerData() {
+            const f_id = document.getElementById('farmerSwitcher').value;
+            const data = farmerDB[f_id];
+
+            // UI Elements to animate
+            const elementsToUpdate = ['card1-title', 'card1-val', 'card1-sub', 'card2-title', 'card2-val', 'card2-sub', 'card3-title', 'card3-val', 'card3-sub', 'welcome-text', 'alert-1', 'alert-2', 'mkt-crop', 'mkt-price', 'mkt-trend', 'log-title', 'log-val', 'log-sub'];
+            
+            elementsToUpdate.forEach(id => { document.getElementById(id).style.opacity = 0; });
+
+            setTimeout(() => {
+                // Update Dashboard Text
+                document.getElementById('welcome-text').innerHTML = data.welcome;
+                document.getElementById('card1-title').innerHTML = data.c1Title;
+                document.getElementById('card1-val').innerHTML = data.c1Val;
+                document.getElementById('card1-sub').innerHTML = data.c1Sub;
+                document.getElementById('card2-title').innerHTML = data.c2Title;
+                document.getElementById('card2-val').innerHTML = data.c2Val;
+                document.getElementById('card2-sub').innerHTML = data.c2Sub;
+                document.getElementById('card3-title').innerHTML = data.c3Title;
+                document.getElementById('card3-val').innerHTML = data.c3Val; 
+                document.getElementById('card3-sub').innerHTML = data.c3Sub;
+                document.getElementById('alert-1').innerHTML = data.alert1;
+                document.getElementById('alert-2').innerHTML = data.alert2;
+                
+                // Update Market Pulse Text
+                document.getElementById('mkt-crop').innerHTML = data.mktCrop;
+                document.getElementById('mkt-price').innerHTML = data.mktPrice;
+                document.getElementById('mkt-trend').innerHTML = data.mktTrend;
+
+                // Update Supply Chain Text
+                document.getElementById('log-title').innerHTML = data.logTitle;
+                document.getElementById('log-val').innerHTML = data.logVal;
+                document.getElementById('log-sub').innerHTML = data.logSub;
+
+                elementsToUpdate.forEach(id => { document.getElementById(id).style.opacity = 1; });
+            }, 300);
+        }
+
+        // --- AI Doctor Logic ---
+        function scanCrop(name, emoji, disease, pLow, pMid, pHigh) {
+            document.getElementById('diagnosis-result').style.display = 'block';
+            document.getElementById('res-crop').innerText = name + ' ' + emoji;
+            document.getElementById('res-disease').innerText = disease;
+            document.getElementById('price-low').innerText = pLow;
+            document.getElementById('price-mid').innerText = pMid;
+            document.getElementById('price-high').innerText = pHigh;
+            document.getElementById('diagnosis-result').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // --- Translation Logic (Nav & Titles only) ---
+        const translations = {
+            en: { title_dash: "FPO Overview 📊✨", nav_dash: "Dashboard", nav_net: "Farmer Network", nav_ai: "AI Doctor", nav_market: "Market Pulse", nav_supply: "Supply Chain" },
+            hi: { title_dash: "एफपीओ (FPO) अवलोकन 📊✨", nav_dash: "डैशबोर्ड", nav_net: "किसान नेटवर्क", nav_ai: "एआई डॉक्टर", nav_market: "मंडी पल्स", nav_supply: "आपूर्ति श्रृंखला" },
+            rj: { title_dash: "एफपीओ रो हाल 📊✨", nav_dash: "खाता (डैशबोर्ड)", nav_net: "किसान भाईचारा", nav_ai: "एआई डॉक्टर", nav_market: "मंडी रो भाव", nav_supply: "माल रो आवन-जावन" }
+        };
+
+        function updateHeaderTitle() {
+            const lang = document.getElementById('langSwitcher').value;
+            const titleKeys = { 'dashboard': 'title_dash', 'network': 'nav_net', 'doctor': 'nav_ai', 'market': 'nav_market', 'logistics': 'nav_supply'};
+            document.getElementById('page-title').innerText = translations[lang][titleKeys[currentViewId]] || translations[lang]['title_dash'];
+        }
+
+        function changeLanguage() {
+            const lang = document.getElementById('langSwitcher').value;
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (translations[lang] && translations[lang][key]) { el.innerHTML = translations[lang][key]; }
+            });
+            updateHeaderTitle();
+        }
+
+        changeLanguage();
+    </script>
+</body>
+</html>
